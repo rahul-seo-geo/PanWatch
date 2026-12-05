@@ -674,9 +674,10 @@ class PremarketOutlookAgent(BaseAgent):
             f"{(s.name or s.symbol).strip()}({s.symbol})"
             for s in context.watchlist[:5]
         ]
-        stock_names = "、".join(stock_items) if stock_items else "无股票"
-        if len(context.watchlist) > 5:
-            stock_names += f" 等{len(context.watchlist)}只"
+        if len(context.watchlist) > 1:
+            stock_names = f"{context.watchlist[0].symbol} +{len(context.watchlist) - 1} more"
+        else:
+            stock_names = stock_items[0] if stock_items else "无股票"
         title = f"【{self.display_name}】{stock_names}"
 
         result = AnalysisResult(
