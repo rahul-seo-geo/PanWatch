@@ -124,19 +124,21 @@ def test_au_index_malformed_item_does_not_drop_valid_indices(monkeypatch):
     assert all(idx.market == MarketCode.AU for idx in indices)
 
 
-def test_index_prompt_uses_volume_when_turnover_absent():
-    from types import SimpleNamespace
-    from src.modules.automation.base import AgentContext
+def test_au_index_retains_volume_when_turnover_absent(monkeypatch):
+    """Upstream 0.24.4 replaced prose prompts with structured IndexData (graph roles).
 
-    agent = daily_report.DailyReportAgent()
-    context = AgentContext(ai_client=None, notifier=None, config=SimpleNamespace(watchlist=[]))
-    cn = IndexData(symbol="000001", name="Shanghai", market=MarketCode.CN,
-                   current_price=3000, change_pct=1, change_amount=30,
-                   volume=100, turnover=300000000)
-    au = IndexData(symbol="^AXJO", name="ASX", market=MarketCode.AU,
-                   current_price=8000, change_pct=1, change_amount=80,
-                   volume=12345, turnover=None)
-    _, content = agent.build_prompt({"indices": [cn, au], "signal_packs": {}}, context)
-    assert "成交额:3亿" in content
-    assert "ASX: 8000.00 ↑ +1.00% Volume:12,345" in content
-    assert "成交额:0亿" not in content
+    The original test asserted the removed prompt builder's volume rendering; the
+    invariant now is that _fetch_index_for_market keeps volume when turnover is None.
+    """
+    items = [
+        {"symbol": "^AXJO", "name": "Yahoo ASX", "current_price": 8000,
+         "change_pct": 1.0, "change_amount": 80, "volume": 12345, "turnover": None},
+    ]
+    fake_md = _FakeMarketData(items)
+    monkeypatch.setattr(daily_report, "get_market_data", lambda: fake_md)
+
+    indices = asyncio.run(daily_report.DailyReportAgent()._fetch_index_for_market(MarketCode.AU))
+
+    assert len(indices) == 1
+    assert indices[0].volume == 12345
+    assert indices[0].turnover is None
