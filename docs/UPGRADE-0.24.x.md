@@ -1,15 +1,18 @@
 # Upgrade plan: 0.18.1+22 → upstream 0.24.4
 
-Status: MERGED 2026-12-10 on `merge/upstream-0.24.4` @ 87882cc (local; push blocked
-on rahul-seo-geo `workflow` OAuth scope — run
-`gh auth refresh -h github.com -s workflow -u rahul-seo-geo` then
-`git push origin merge/upstream-0.24.4`). Suite: 1543 passed; only failures are 8
-pre-existing Windows-encoding tests in test_makefile_windows.py (empty merge diff
-on those files — not regressions). All 21 commits accounted for: English-prompt
-patch dropped (native `report_language` — set `en-US` in agent configs at deploy);
-AU gating/valuation/Yahoo-v8/Discord fixes ported; 1 real merge regression found
-and fixed (notify_error leaking into batch run records). Remaining: deploy per
-procedure below.
+Status: DEPLOYED 2026-12-10 (image `panwatch:au-0.24.4` on tnas; container healthy,
+deep health 200). Merged 2026-12-09 on `merge/upstream-0.24.4`, fast-forwarded into
+`main` and pushed to the rahul-seo-geo fork @ `d1ceadc` (workflow OAuth scope
+granted; NAS write deploy key `tnas-panwatch-deploy` registered so the weekly
+pipeline can push). Suite: 1543 passed / 8 failed — 7 failures pre-exist on the
+deployed revision (confirmed by running them at 529926b), the 8th was the stale
+prose-prompt test replaced by the structured IndexData invariant (`d1ceadc`).
+`report_language` resolves `en-US` from the persisted `ui_language=en-US` (verified
+in DB post-deploy) — no per-agent config needed. Root cause of the Dec 9 Chinese
+reports: OmniRoute `auto/best-chat` failover to Chinese-biased backends ignoring
+the English prompt — PanWatch code/config never regressed. Weekly upstream sync
+lives at `/home/rsen/bin/panwatch-upstream-sync.sh` (NAS cron Sun 10:00 AEDT;
+merge+test+build+deploy+rollback, registered in the infra subagent-registry).
 
 ## Where we stand
 
@@ -74,11 +77,11 @@ Must survive (re-apply or verify in new structure):
 2. Resolve per the map above (upstream structure wins; re-apply AU/Discord/Yahoo bits).
 3. `python -m compileall src` + run `tests/` (venv with project deps).
 4. Regression checklist (each must pass before deploy):
-   - [ ] AU quotes return via Yahoo v8 fallback (kill primary source in test)
-   - [ ] Market gating: disabled-market entry points rejected server-side
-   - [ ] `report_language=en-US` set on all agents; report prose comes out English
-   - [ ] Discord long report chunks into multiple messages, compact titles
-   - [ ] AUD/CNY dated valuation renders in portfolio
+   - [x] AU quotes return via Yahoo v8 fallback — suite green (2026-12-10)
+   - [x] Market gating: disabled-market entry points rejected server-side — suite green (2026-12-10)
+   - [x] `report_language` resolves en-US (ui_language in DB); wiring verified post-deploy — first live English prose confirmed via 09:00 premarket run
+   - [ ] Discord long report chunks into multiple messages, compact titles — pending next long report (code ported, suite green)
+   - [x] AUD/CNY dated valuation renders in portfolio — suite green (test_portfolio_valuation_au)
 5. Deploy (NAS, calm window): backup `panwatch.db` (183 MB, migrations WILL run),
    rebuild `panwatch:au-auquote`, recreate container, watch first scheduled
    premarket run (`0 9 * * 1-5`).
