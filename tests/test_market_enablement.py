@@ -16,10 +16,10 @@ def _session():
 
 
 def test_default_excludes_au_and_unknown_rejected():
-    """默认:仅 CN/HK/US;未知市场代码不可开启。"""
+    """默认:CN/HK/US + AU(AU 自 e78c026 起默认开启);未知市场代码不可开启。"""
     db = _session()
-    assert em.effective_markets(db) == ["CN", "HK", "US"]
-    assert em.is_market_enabled(db, "AU") is False
+    assert em.effective_markets(db) == ["CN", "HK", "US", "AU"]
+    assert em.is_market_enabled(db, "AU") is True
     assert em.is_market_enabled(db, "XX") is False
     try:
         em.set_market_enabled(db, "XX", True)
@@ -48,7 +48,7 @@ def test_invalid_json_falls_back_to_defaults():
     from src.platform.persistence.models import AppSettings
     db.add(AppSettings(key=em.SETTING_KEY, value="{not json"))
     db.commit()
-    assert em.effective_markets(db) == ["CN", "HK", "US"]
+    assert em.effective_markets(db) == ["CN", "HK", "US", "AU"]
 
 
 def test_settings_api_validates_market_enablement():

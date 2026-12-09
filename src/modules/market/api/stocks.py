@@ -25,6 +25,7 @@ from src.platform.marketdata.models import MarketCode, MARKETS
 from src.platform.marketdata.quote_display import daily_quote_fields
 from src.platform.scheduling import trading_calendar
 from src.platform.scheduling.schedule_parser import parse_schedule
+from src.modules.market.watchlist import add_stock
 from src.modules.automation.scheduling_policy import request_scheduler_reload
 from src.modules.automation.agent_catalog import AGENT_KIND_WORKFLOW, infer_agent_kind
 from src.web.errors import api_error
@@ -288,29 +289,16 @@ def get_quotes(db: Session = Depends(get_db)):
 
 @router.post("", response_model=StockResponse)
 def create_stock(stock: StockCreate, db: Session = Depends(get_db)):
-    market = str(stock.market).strip().upper()
-    require_market_enabled(db, market)
-    # 入口归一化:统一大小写/剥离 .AX 等后缀,冲突输入在边界拒绝,
-    # 保证重复检查与落库使用同一规范身份(见 docs/AU-SUPPORT.md 符号规则)。
+    require_market_enabled(db, str(stock.market).strip().upper())
     try:
-        canonical = Symbol.parse(stock.symbol, market).code
+        canonical = Symbol.parse(stock.symbol, str(stock.market).strip().upper()).code
     except ValueError as exc:
         raise api_error(400, "symbol_market_conflict", str(exc))
-    existing = db.query(Stock).filter(
-        Stock.symbol == canonical, Stock.market == market
-    ).first()
-    if existing:
+    db_stock = add_stock(db, symbol=canonical, name=stock.name,
+                         market=str(stock.market).strip().upper(),
+                         asset_type=stock.asset_type)
+    if db_stock is None:
         raise api_error(400, "stock_already_exists", f"股票 {canonical} 已存在")
-
-    max_order = db.query(func.max(Stock.sort_order)).scalar() or 0
-    values = stock.model_dump()
-    values["symbol"] = canonical
-    values["market"] = market
-    values["asset_type"] = infer_asset_type(stock.name, stock.asset_type)
-    db_stock = Stock(**values, sort_order=int(max_order) + 1)
-    db.add(db_stock)
-    db.commit()
-    db.refresh(db_stock)
     return _stock_to_response(db_stock, _agent_display_names(db, [db_stock]))
 
 

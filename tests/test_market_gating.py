@@ -32,6 +32,9 @@ def _client():
 
 def test_disabled_market_rejected_across_surfaces():
     client, Session = _client()
+    s = Session()
+    em.set_market_enabled(s, "AU", False)  # AU defaults enabled; disable explicitly for this scenario
+    s.close()
     assert client.post("/api/stocks", json={"symbol": "VAS", "name": "VAS", "market": "AU"}).status_code == 400
     body = client.post("/api/stocks", json={"symbol": "VAS", "name": "VAS", "market": "AU"}).json()
     # 裸 TestClient 无响应包装中间件,HTTPException 走 FastAPI 默认 {"detail": {...}} 形
@@ -71,6 +74,8 @@ def test_md_rows_guard_skips_disabled():
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
     s = Session()
+    em.set_market_enabled(s, "AU", False)  # AU defaults enabled; the guard scenario needs it disabled
+    s.commit()
     # 守卫内部走 SessionLocal:换成测试内存库,避免读到开发库的启用状态
     with patch.object(mc, "get_market_data") as gmd, \
          patch("src.platform.persistence.database.SessionLocal", Session):
@@ -166,9 +171,22 @@ def test_position_creation_refused_when_market_disabled():
     s.close()
 
 
-def test_alerts_capability_refused_even_when_au_enabled():
-    """AU 无 alerts 能力:市场开启也拒绝规则创建/更新(capability_disabled)。"""
+def test_alerts_capability_refused_even_when_au_enabled(monkeypatch):
+    """市场缺 alerts 能力时,即使开启也拒绝规则创建/更新(capability_disabled)。
+
+    AU now ships with alerts+analysis (e78c026); strip alerts via monkeypatch to
+    exercise the capability_disabled path with current defaults.
+    """
+    import dataclasses
     from src.modules.market.api import price_alerts as alerts_api
+    monkeypatch.setitem(
+        em.OPTIONAL_MARKETS,
+        "AU",
+        dataclasses.replace(
+            em.OPTIONAL_MARKETS["AU"],
+            capabilities=frozenset({"quotes", "klines", "watchlist", "holdings"}),
+        ),
+    )
     engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)

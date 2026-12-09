@@ -40,7 +40,7 @@ def _seed(session, market="AU", symbol="VAS", quantity=10, cost_price=80.0):
 
 def _quote(stock, price):
     return {
-        f"{stock.market}:{stock.symbol}": {
+        (stock.market, stock.symbol): {
             "symbol": stock.symbol,
             "market": stock.market,
             "name": stock.name,
@@ -111,8 +111,8 @@ def test_cross_listed_namesakes_fetch_distinct_quotes(monkeypatch):
 
     monkeypatch.setattr(acct, "md_quote_rows", fake_md)
     quotes = acct._fetch_quotes_for_stocks([au, us])
-    assert quotes["AU:CBA"]["current_price"] == 100.0
-    assert quotes["US:CBA"]["current_price"] == 30.0
+    assert quotes[("AU", "CBA")]["current_price"] == 100.0
+    assert quotes[("US", "CBA")]["current_price"] == 30.0
 
 
 def test_summary_reports_currency_and_fx_metadata(monkeypatch):
