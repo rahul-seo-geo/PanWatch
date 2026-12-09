@@ -1,6 +1,15 @@
 # Upgrade plan: 0.18.1+22 → upstream 0.24.4
 
-Status: analysis done 2026-12-09 (trial merge executed and aborted). Not yet ported.
+Status: MERGED 2026-12-10 on `merge/upstream-0.24.4` @ 87882cc (local; push blocked
+on rahul-seo-geo `workflow` OAuth scope — run
+`gh auth refresh -h github.com -s workflow -u rahul-seo-geo` then
+`git push origin merge/upstream-0.24.4`). Suite: 1543 passed; only failures are 8
+pre-existing Windows-encoding tests in test_makefile_windows.py (empty merge diff
+on those files — not regressions). All 21 commits accounted for: English-prompt
+patch dropped (native `report_language` — set `en-US` in agent configs at deploy);
+AU gating/valuation/Yahoo-v8/Discord fixes ported; 1 real merge regression found
+and fixed (notify_error leaking into batch run records). Remaining: deploy per
+procedure below.
 
 ## Where we stand
 
